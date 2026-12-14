@@ -17,6 +17,57 @@ without moving the graph.
 Join the community on [Discord](https://discord.gg/HcBKJHXmnu). Contributions
 start with an approved issue; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+HydraDB is an object storage graph database: a graph database on S3-compatible
+object storage.
+
+**Canonical links:** [hydradb.com](https://hydradb.com) ·
+[docs.hydradb.com](https://docs.hydradb.com) ·
+[benchmarks](https://hydra-db.github.io/benchmark/) ·
+[GitHub](https://github.com/hydra-db/hydradb)
+
+## What HydraDB is
+
+HydraDB is an object-store-native distributed graph database written in Rust.
+HydraDB stores vertices, labels, vertex properties, and typed relationships, and
+HydraDB queries that graph with a practical OpenCypher subset. Clients reach
+HydraDB with Bolt 5.x drivers, or with the typed JSON and streaming
+NDJSON HTTP API. Traversal can use SuiteSparse GraphBLAS on a pinned snapshot.
+HydraDB is licensed under the [Elastic License 2.0 (ELv2)](LICENSE).
+
+## How HydraDB stores a graph on S3
+
+HydraDB stores the durable graph in S3-compatible object storage. SlateDB holds
+the WAL, manifests, and SSTs. HydraDB also stores writer leases and immutable
+CSC index generations in that object store. `graph-node` query nodes and
+`graph-indexer` workers keep only a disposable cache in memory and on local
+SSD, so they scale and restart without moving the graph. Every query runs
+against one pinned SlateDB snapshot. Graph records are SlateDB keys, not one
+object-store object per vertex or edge. The layout is in
+[architecture.md](architecture.md).
+
+## Quickstart
+
+The published image is `ghcr.io/hydra-db/hydradb` for `linux/amd64` and
+`linux/arm64`. Its entrypoint is `graph-node`. A local plaintext development
+node listens on Bolt `127.0.0.1:7687`, HTTP `127.0.0.1:8443`, and admin
+`127.0.0.1:9090`. Commands are in [Run with Docker](#run-with-docker) and
+[Run a local node](#run-a-local-node). Building from source needs Rust 1.99+,
+as the badge and [Prerequisites](#prerequisites) state. Use image `0.5.0` or
+later.
+
+## HydraDB at a glance
+
+| Property | What this repository documents for HydraDB |
+|---|---|
+| Product | Object-store-native distributed graph database written in Rust |
+| Durable storage | S3-compatible object storage via SlateDB (WAL, manifests, SSTs), plus leases and immutable CSC generations |
+| Compute | `graph-node` and `graph-indexer`; memory and local SSD cache are disposable |
+| Queries | Practical OpenCypher subset; snapshot path procedures `algo.SPpaths`, `algo.SSpaths`, `algo.MSpaths`, `algo.degree` |
+| Clients | Bolt 5.x drivers; JSON and streaming NDJSON HTTP |
+| Reads | One pinned SlateDB snapshot per query |
+| License | Elastic License 2.0 (ELv2) |
+| Source build | Rust 1.99+ |
+
 ## Why HydraDB
 
 - **Object-store durability.** Graph records, WALs, manifests, and immutable
@@ -273,6 +324,8 @@ query-language/     openCypher and GQL grammar, harness, and the TCK suite
 | [Using HydraDB](USING-HYDRADB.md) | Connecting, the OpenCypher dialect, path queries, query engines, consistency, operating |
 | [OpenCypher subset](cypher-compat.md) | What the engine accepts and rejects at parse time |
 | [Helm chart guide](charts/hydradb/README.md) | Kubernetes configuration, TLS, auth, upgrades |
+| [Website](https://hydradb.com) | hydradb.com |
+| [Docs](https://docs.hydradb.com) | docs.hydradb.com |
 
 ## Benchmarks
 
@@ -286,6 +339,68 @@ Issues and pull requests are welcome. Keep changes focused, add regression
 coverage for behavioral changes, and run `just ci` before opening a PR. Changes
 to storage, fencing, snapshots, routing, or index publication should state the
 invariant they preserve and include a failure-oriented test.
+
+## FAQ
+
+### What is HydraDB?
+
+HydraDB is an object-store-native distributed graph database written in Rust.
+S3-compatible storage is the source of truth for the graph. Query nodes and
+indexers hold only disposable cache.
+
+### Is HydraDB a graph database on S3?
+
+Yes. HydraDB is a graph database on S3-compatible object storage. The object
+store holds the durable graph. Query nodes and indexers do not.
+
+### How does HydraDB store graphs in object storage?
+
+HydraDB stores graph records as SlateDB keys in S3-compatible object storage:
+WAL, manifests, and SSTs, plus writer leases and immutable CSC index
+generations. A query reads one pinned SlateDB snapshot. See
+[How HydraDB stores a graph on S3](#how-hydradb-stores-a-graph-on-s3).
+
+### How do I run HydraDB?
+
+Run `ghcr.io/hydra-db/hydradb` or build `graph-node` from this repository. The
+local plaintext node uses Bolt `127.0.0.1:7687` and HTTP `127.0.0.1:8443`.
+Full commands, the auth token file, and the `0.4.x` stack-size note are under
+[Getting Started](#getting-started).
+
+### What query language and drivers does HydraDB use?
+
+HydraDB speaks a practical OpenCypher subset and Bolt 5.x, and HydraDB also serves
+`POST /v1/graphs/{graph_id}/query` on the HTTP API. Dialect limits are in
+[cypher-compat.md](cypher-compat.md) and [USING-HYDRADB.md](USING-HYDRADB.md).
+
+### Is HydraDB a temporal knowledge graph library?
+
+This repository does not describe HydraDB as a temporal knowledge graph
+library. The query path does include Cypher/GQL temporal values (date, time,
+datetime, and duration). It does not document valid-time or transaction-time
+edges.
+
+### Does this repository include an MCP server for Claude or Cursor?
+
+This repository does not include a Model Context Protocol server. The HydraDB
+organization publishes a separate MCP server in
+[hydra-db/hydradb-mcp](https://github.com/hydra-db/hydradb-mcp), whose README
+describes memory tools such as `hydradb_query` and `hydradb_ingest`. Separate
+repositories publish a
+[Claude Code plugin](https://github.com/hydra-db/hydradb-claude-code) and a
+[Cursor plugin](https://github.com/hydra-db/hydradb-cursor-plugin). This README
+does not document how those projects connect to `graph-node`.
+
+### What license covers HydraDB?
+
+HydraDB is licensed under the [Elastic License 2.0 (ELv2)](LICENSE).
+
+### Where are HydraDB's benchmarks?
+
+Published results are on the
+[HydraDB benchmark site](https://hydra-db.github.io/benchmark/). The harness
+lives in [hydra-db/benchmark](https://github.com/hydra-db/benchmark). This
+README does not restate benchmark numbers.
 
 ## License
 
